@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { supabase } from '../supabaseClient'
+﻿import { useLeads } from '../context/leadsStore'
 import { computeKPIs, monthlyTrend } from '../utils/analytics'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { createBrandedDoc, addTable, saveDoc } from '../utils/pdfExport'
@@ -8,16 +7,7 @@ import ExportMenu from '../components/ExportMenu'
 import { Users, Flame, CheckCircle, GraduationCap } from 'lucide-react'
 
 function DashboardHome() {
-  const [leads, setLeads] = useState([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => { fetchLeads() }, [])
-
-  const fetchLeads = async () => {
-    const { data, error } = await supabase.from('leads').select('*').order('created_at', { ascending: false })
-    if (!error) setLeads(data)
-    setLoading(false)
-  }
+  const { leads, loading } = useLeads()
 
   const kpis = computeKPIs(leads)
   const trend = monthlyTrend(leads)
@@ -50,10 +40,10 @@ function DashboardHome() {
   const handleExportPDF = () => {
     const doc = createBrandedDoc('Student Application Data Export', `${leads.length} student(s) submitted`, 'landscape')
     addTable(doc, exportHeaders, exportRows(), 44)
-    saveDoc(doc, `EFOS_Student_Data_Export_${Date.now()}.pdf`)
+    saveDoc(doc, `VidyaHelp ES CRM_Student_Data_Export_${Date.now()}.pdf`)
   }
-  const handleExportCSV = () => exportToCSV(exportHeaders, exportRows(), `EFOS_Student_Data_Export_${Date.now()}.csv`)
-  const handleExportExcel = () => exportToExcel([{ name: 'Student Data', headers: exportHeaders, rows: exportRows() }], `EFOS_Student_Data_Export_${Date.now()}.xlsx`)
+  const handleExportCSV = () => exportToCSV(exportHeaders, exportRows(), `VidyaHelp ES CRM_Student_Data_Export_${Date.now()}.csv`)
+  const handleExportExcel = () => exportToExcel([{ name: 'Student Data', headers: exportHeaders, rows: exportRows() }], `VidyaHelp ES CRM_Student_Data_Export_${Date.now()}.xlsx`)
 
   if (loading) return <p className="text-gray-400 text-center mt-10">Loading dashboard...</p>
 
@@ -62,21 +52,21 @@ function DashboardHome() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">{greeting()}, Admin 👋</h1>
-          <p className="text-sm text-gray-500">Here's what's happening with your leads today</p>
+          <p className="text-sm text-gray-500">Here's what's happening with your admissions today</p>
         </div>
         <ExportMenu onPDF={handleExportPDF} onCSV={handleExportCSV} onExcel={handleExportExcel} />
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        <StatCard label="Total Leads" value={kpis.total} icon={Users} color="from-indigo-500 to-indigo-600" />
-        <StatCard label="Hot Leads" value={kpis.hot} icon={Flame} color="from-red-500 to-orange-500" />
+        <StatCard label="Total Applicants" value={kpis.total} icon={Users} color="from-indigo-500 to-indigo-600" />
+        <StatCard label="Hot Applicants" value={kpis.hot} icon={Flame} color="from-red-500 to-orange-500" />
         <StatCard label="Qualified" value={kpis.qualified} icon={CheckCircle} color="from-purple-500 to-purple-600" />
         <StatCard label="Enrolled" value={kpis.enrolled} icon={GraduationCap} color="from-green-500 to-emerald-600" />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="md:col-span-2 bg-white/80 backdrop-blur-xl border border-white shadow-lg rounded-2xl p-6">
-          <h3 className="text-sm font-semibold text-gray-600 mb-4">Lead Volume Over Time</h3>
+          <h3 className="text-sm font-semibold text-gray-600 mb-4">Application Volume Over Time</h3>
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={trend}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f1f1" />
@@ -91,7 +81,7 @@ function DashboardHome() {
         <div className="bg-white/80 backdrop-blur-xl border border-white shadow-lg rounded-2xl p-6">
           <h3 className="text-sm font-semibold text-gray-600 mb-4">Recent Activity</h3>
           <div className="space-y-3">
-            {recent.length === 0 && <p className="text-gray-400 text-sm">No leads yet.</p>}
+            {recent.length === 0 && <p className="text-gray-400 text-sm">No applicants yet.</p>}
             {recent.map((lead) => (
               <div key={lead.id} className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center text-white text-xs font-semibold">
@@ -112,12 +102,14 @@ function DashboardHome() {
 
 function StatCard({ label, value, icon: Icon, color }) {
   return (
-    <div className="bg-white/80 backdrop-blur-xl border border-white shadow-lg rounded-2xl p-5">
-      <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${color} flex items-center justify-center text-white mb-3`}>
-        <Icon size={18} />
+    <div className="bg-white/80 backdrop-blur-xl border border-white shadow-lg rounded-2xl p-6 hover:shadow-xl transition-shadow duration-200">
+      <div className="flex items-center justify-between mb-4">
+        <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${color} flex items-center justify-center text-white shadow-md`}>
+          <Icon size={20} />
+        </div>
       </div>
-      <p className="text-2xl font-bold text-gray-800">{value}</p>
-      <p className="text-xs text-gray-500">{label}</p>
+      <p className="text-3xl font-bold text-gray-800">{value}</p>
+      <p className="text-sm text-gray-500 mt-1 font-medium">{label}</p>
     </div>
   )
 }

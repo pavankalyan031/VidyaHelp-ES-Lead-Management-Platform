@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
-import { useCounselor } from '../components/CounselorProtectedRoute'
+import { useCounselor } from '../components/CounselorContext'
 import { createBrandedDoc, addTable, saveDoc } from '../utils/pdfExport'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import {
@@ -8,7 +8,7 @@ import {
   Search, X, ChevronDown, ChevronUp,
   StickyNote, ArrowRightLeft, Clock,
   Send, Phone, Mail, MessageCircle,
-  Download, PhoneCall, PhoneOff, PhoneMissed, CalendarPlus,
+  PhoneCall, PhoneOff, PhoneMissed, CalendarPlus,
   AlertTriangle
 } from 'lucide-react'
 import ExportMenu from '../components/ExportMenu'
@@ -51,7 +51,7 @@ const ALL_STATUSES = ['New', 'Contacted', 'Interested', 'Follow-Up', 'Qualified'
 // ── Filter Tab Config ──
 const FILTER_TABS = [
   { key: 'all', label: 'All' },
-  { key: 'hot', label: 'Hot 🔥' },
+  { key: 'hot', label: 'Hot ðŸ”¥' },
   { key: 'follow-up', label: 'Follow-Up' },
   { key: 'new', label: 'New' },
   { key: 'contacted', label: 'Contacted' },
@@ -82,10 +82,6 @@ function CounselorDashboard() {
   const [updatingStatus, setUpdatingStatus] = useState(false)
   const [loggingCall, setLoggingCall] = useState(false)
 
-  useEffect(() => {
-    if (counselor) fetchMyLeads()
-  }, [counselor])
-
   const fetchMyLeads = async () => {
     const { data, error } = await supabase
       .from('leads')
@@ -96,6 +92,12 @@ function CounselorDashboard() {
     if (!error) setLeads(data || [])
     setLoading(false)
   }
+
+  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
+  useEffect(() => {
+    if (counselor) fetchMyLeads()
+  }, [counselor])
+  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
 
   // ── KPI Calculations ──
   const activeLeads = leads.filter(l => !['Enrolled', 'Rejected'].includes(l.status))
@@ -204,7 +206,7 @@ function CounselorDashboard() {
     setLoggingCall(true)
     const timestamp = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
     const existingNotes = lead.notes || ''
-    const callNote = `[📞 CALL LOG - ${timestamp}] ${callResult}`
+    const callNote = `[ðŸ“ž CALL LOG - ${timestamp}] ${callResult}`
     const updatedNotes = `${callNote}\n${existingNotes}`
 
     const updates = {
@@ -228,7 +230,7 @@ function CounselorDashboard() {
   const handleExportPDF = () => {
     const doc = createBrandedDoc(
       `${counselor?.name}'s Lead Report`,
-      `${leads.length} lead(s) assigned · Generated on ${new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`,
+      `${leads.length} lead(s) assigned Â· Generated on ${new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`,
       'landscape'
     )
     addTable(
@@ -246,7 +248,7 @@ function CounselorDashboard() {
       ]),
       44
     )
-    saveDoc(doc, `EFOS_Counselor_Report_${counselor?.name?.replace(/\s/g, '_')}_${Date.now()}.pdf`)
+    saveDoc(doc, `VidyaHelp ES CRM_Counselor_Report_${counselor?.name?.replace(/\s/g, '_')}_${Date.now()}.pdf`)
   }
     const handleExportCSV = () => {
     const headers = ['Name', 'Email', 'Phone', 'Course', 'Status', 'Score', 'Last Contact', 'Call Status']
@@ -256,7 +258,7 @@ function CounselorDashboard() {
         l.last_contacted ? new Date(l.last_contacted).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Never',
         l.call_status || '-',
     ])
-    exportToCSV(headers, rows, `EFOS_Counselor_Report_${counselor?.name?.replace(/\s/g, '_')}_${Date.now()}.csv`)
+    exportToCSV(headers, rows, `VidyaHelp ES CRM_Counselor_Report_${counselor?.name?.replace(/\s/g, '_')}_${Date.now()}.csv`)
   }
 
   const handleExportExcel = () => {
@@ -267,7 +269,7 @@ function CounselorDashboard() {
         l.last_contacted ? new Date(l.last_contacted).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Never',
         l.call_status || '-',
     ])
-    exportToExcel([{ name: 'Assigned Leads', headers, rows }], `EFOS_Counselor_Report_${counselor?.name?.replace(/\s/g, '_')}_${Date.now()}.xlsx`)
+    exportToExcel([{ name: 'Assigned Leads', headers, rows }], `VidyaHelp ES CRM_Counselor_Report_${counselor?.name?.replace(/\s/g, '_')}_${Date.now()}.xlsx`)
   }
 
   // ── Greeting ──
@@ -295,10 +297,10 @@ function CounselorDashboard() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">
-            {greeting()}, {counselor?.name?.split(' ')[0]} 👋
+            {greeting()}, {counselor?.name?.split(' ')[0]} ðŸ‘‹
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            Here's your lead pipeline for today · {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })}
+            Here's your lead pipeline for today Â· {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })}
           </p>
         </div>
         <ExportMenu 
@@ -311,7 +313,7 @@ function CounselorDashboard() {
       {/* ==================== KPI CARDS ==================== */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <KPICard label="Active Pipeline" value={activeLeads.length} icon={Users} gradient="from-indigo-500 to-indigo-600" subtitle={`${leads.length} total assigned`} />
-        <KPICard label="Hot Leads 🔥" value={hotLeads.length} icon={Flame} gradient="from-red-500 to-orange-500" subtitle="Score 80+ pending" highlight={hotLeads.length > 0} />
+        <KPICard label="Hot Leads ðŸ”¥" value={hotLeads.length} icon={Flame} gradient="from-red-500 to-orange-500" subtitle="Score 80+ pending" highlight={hotLeads.length > 0} />
         <KPICard label="Follow-ups Due" value={followUpsDue.length} icon={CalendarCheck} gradient="from-amber-500 to-yellow-500" subtitle="Need attention today" />
         <KPICard label="Conversion Rate" value={`${conversionRate}%`} icon={TrendingUp} gradient="from-green-500 to-emerald-600" subtitle={`${enrolledCount} enrolled`} />
       </div>
@@ -332,7 +334,7 @@ function CounselorDashboard() {
           </h3>
 
           {todayFollowUps.length === 0 ? (
-            <p className="text-sm text-gray-400 py-3">🎉 All caught up! No follow-ups pending.</p>
+            <p className="text-sm text-gray-400 py-3">ðŸŽ‰ All caught up! No follow-ups pending.</p>
           ) : (
             <div className="space-y-2 max-h-52 overflow-y-auto">
               {todayFollowUps.map(lead => {
@@ -689,12 +691,12 @@ function CounselorDashboard() {
                     <p className="text-xs font-medium text-gray-500 mb-3">Call History</p>
                     {selectedLead.notes ? (
                       <div className="space-y-2">
-                        {selectedLead.notes.split('\n').filter(n => n.includes('📞 CALL LOG')).map((note, i) => (
+                        {selectedLead.notes.split('\n').filter(n => n.includes('ðŸ“ž CALL LOG')).map((note, i) => (
                           <div key={i} className="px-4 py-3 rounded-xl bg-blue-50 text-sm text-gray-700 border border-blue-100">
                             {note}
                           </div>
                         ))}
-                        {!selectedLead.notes.includes('📞 CALL LOG') && (
+                        {!selectedLead.notes.includes('ðŸ“ž CALL LOG') && (
                           <p className="text-sm text-gray-400">No call logs recorded yet.</p>
                         )}
                       </div>
@@ -732,7 +734,7 @@ function CounselorDashboard() {
                       <div className="space-y-2">
                         {selectedLead.notes.split('\n').filter(Boolean).map((note, i) => (
                           <div key={i} className={`px-4 py-3 rounded-xl text-sm text-gray-700 border ${
-                            note.includes('📞 CALL LOG') ? 'bg-blue-50 border-blue-100' : 'bg-gray-50 border-gray-100'
+                            note.includes('ðŸ“ž CALL LOG') ? 'bg-blue-50 border-blue-100' : 'bg-gray-50 border-gray-100'
                           }`}>
                             {note}
                           </div>
@@ -759,7 +761,7 @@ function CounselorDashboard() {
                     <TimelineItem title="Last Contacted" subtitle={`Status: ${selectedLead.status}`} time={selectedLead.last_contacted} color="bg-green-500" />
                   )}
                   {selectedLead.status === 'Enrolled' && (
-                    <TimelineItem title="Successfully Enrolled 🎉" subtitle="Student has been enrolled" time={selectedLead.last_contacted} color="bg-emerald-500" isLast />
+                    <TimelineItem title="Successfully Enrolled ðŸŽ‰" subtitle="Student has been enrolled" time={selectedLead.last_contacted} color="bg-emerald-500" isLast />
                   )}
                 </div>
               )}

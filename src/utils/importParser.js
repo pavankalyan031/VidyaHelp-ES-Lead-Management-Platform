@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx'
+﻿import * as XLSX from 'xlsx'
 
 export const LEAD_FIELDS = [
   { key: 'name', label: 'Full Name', required: true, aliases: ['name', 'fullname', 'studentname'] },
@@ -28,7 +28,7 @@ export function parseSheetFile(file) {
         const headers = (rows[0] || []).map((h) => String(h).trim())
         const dataRows = rows.slice(1).filter((r) => r.some((cell) => String(cell).trim() !== ''))
         resolve({ headers, dataRows })
-      } catch (err) {
+      } catch {
         reject(new Error("Could not read this file. Make sure it's a valid Excel or CSV file."))
       }
     }
@@ -77,7 +77,7 @@ export function downloadSampleTemplate() {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = 'EFOS_Lead_Import_Template.csv'
+  a.download = 'VidyaHelp ES CRM_Lead_Import_Template.csv'
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)

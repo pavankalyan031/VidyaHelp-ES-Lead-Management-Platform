@@ -1,7 +1,6 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
-import logo from '../assets/logo.jpg'
 import { Eye, EyeOff, Mail, Lock, Loader2 } from 'lucide-react'
 
 function CounselorLogin() {
@@ -25,7 +24,7 @@ function CounselorLogin() {
 
     // If "Remember me" is unchecked, clear session when browser closes
     if (!rememberMe && authData?.session) {
-      sessionStorage.setItem('efos_temp_session', 'true')
+      sessionStorage.setItem('vidyahelp_temp_session', 'true')
     }
 
     if (authError) {
@@ -76,12 +75,8 @@ function CounselorLogin() {
           }} />
 
         <div className="relative z-10 flex flex-col justify-center items-center w-full px-12 text-center">
-          <div className="w-24 h-24 rounded-2xl overflow-hidden shadow-2xl shadow-purple-500/20 mb-8 ring-2 ring-white/10">
-            <img src={logo} alt="EFOS Logo" className="w-full h-full object-cover" />
-          </div>
-
           <h1 className="text-white text-3xl font-bold mb-3 tracking-tight">
-            EFOS AI
+            VidyaHelp ES CRM
           </h1>
           <div className="w-12 h-1 rounded-full bg-gradient-to-r from-purple-400 to-cyan-400 mb-6" />
           <p className="text-indigo-200 text-lg font-light leading-relaxed max-w-xs">
@@ -111,15 +106,9 @@ function CounselorLogin() {
 
       {/* RIGHT PANE — LOGIN FORM */}
       <div className="flex-1 flex items-center justify-center bg-gradient-to-br from-gray-50 to-white px-6 py-12">
-        <div className="w-full max-w-md">
+          <div className="w-full max-w-md">
 
-          <div className="lg:hidden flex justify-center mb-8">
-            <div className="w-16 h-16 rounded-xl overflow-hidden shadow-lg">
-              <img src={logo} alt="EFOS" className="w-full h-full object-cover" />
-            </div>
-          </div>
-
-          <div className="mb-8">
+            <div className="mb-8">
             <h2 className="text-2xl font-bold text-gray-800 mb-1">
               Welcome back, Counselor
             </h2>
@@ -147,7 +136,7 @@ function CounselorLogin() {
                 <Mail size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                 <input
                   type="email"
-                  placeholder="name@efos.com"
+                  placeholder="name@vidyahelp.com"
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setError('') }}
                   required
@@ -232,3 +221,4 @@ function CounselorLogin() {
 }
 
 export default CounselorLogin
+

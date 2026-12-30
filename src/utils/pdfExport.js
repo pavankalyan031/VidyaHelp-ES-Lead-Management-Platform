@@ -1,4 +1,4 @@
-import jsPDF from 'jspdf'
+﻿import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 
 const INDIGO = [79, 70, 229]
@@ -16,7 +16,7 @@ export function createBrandedDoc(title, subtitle, orientation = 'portrait') {
   doc.setTextColor(255, 255, 255)
   doc.setFontSize(13)
   doc.setFont(undefined, 'bold')
-  doc.text('EFOS AI — Lead Management Platform', 14, 11)
+  doc.text('VidyaHelp ES CRM — Lead Management Platform', 14, 11)
 
   doc.setFontSize(10)
   doc.setFont(undefined, 'normal')

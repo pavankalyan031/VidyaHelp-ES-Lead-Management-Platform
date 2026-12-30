@@ -1,4 +1,4 @@
-import emailjs from '@emailjs/browser'
+﻿import emailjs from '@emailjs/browser'
 import { uploadAttachment } from './fileUpload'
 
 const SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID
@@ -12,13 +12,13 @@ export async function sendEmail({ toEmail, toName, subject, message, file }) {
 
   if (file) {
     const downloadUrl = await uploadAttachment(file)
-    finalMessage += `\n\n📎 Download attachment: ${downloadUrl}`
+    finalMessage += `\n\nðŸ“Ž Download attachment: ${downloadUrl}`
   }
 
   const params = {
     to_email: toEmail,
     to_name: toName || 'Student',
-    subject: subject || 'A message from EFOS',
+    subject: subject || 'A message from VidyaHelp ES CRM',
     message: finalMessage,
   }
 

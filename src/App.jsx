@@ -1,20 +1,19 @@
+import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
-import CounselorProtectedRoute from './components/CounselorProtectedRoute'
-import CounselorLayout from './components/CounselorLayout'
 import PublicApply from './pages/PublicApply'
 import Login from './pages/Login'
-import CounselorLogin from './pages/CounselorLogin'
-import DashboardHome from './pages/DashboardHome'
-import LeadManagement from './pages/LeadManagement'
-import RegisterLead from './pages/RegisterLead'
-import AIScoring from './pages/AIScoring'
-import AIMessaging from './pages/AIMessaging'
-import AutomationWorkflow from './pages/AutomationWorkflow'
-import CounselorHub from './pages/CounselorHub'
-import AnalyticsDashboard from './pages/AnalyticsDashboard'
-import CounselorDashboard from './pages/CounselorDashboard'
+import { LeadsProvider } from './context/LeadsContext'
+
+const DashboardHome = lazy(() => import('./pages/DashboardHome'))
+const AdmissionsPipeline = lazy(() => import('./pages/AdmissionsPipeline'))
+const StudentRecords = lazy(() => import('./pages/StudentRecords'))
+const ImportLeads = lazy(() => import('./components/ImportLeads'))
+const Staff = lazy(() => import('./pages/Staff'))
+const AnalyticsDashboard = lazy(() => import('./pages/AnalyticsDashboard'))
+const AutomationWorkflow = lazy(() => import('./pages/AutomationWorkflow'))
+const CounselorHub = lazy(() => import('./pages/CounselorHub'))
 
 function App() {
   return (
@@ -22,21 +21,15 @@ function App() {
       <Routes>
         <Route path="/" element={<PublicApply />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/counselor-login" element={<CounselorLogin />} />
-
-        <Route path="/admin" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
-          <Route index element={<DashboardHome />} />
-          <Route path="leads" element={<LeadManagement />} />
-          <Route path="register" element={<RegisterLead />} />
-          <Route path="scoring" element={<AIScoring />} />
-          <Route path="messaging" element={<AIMessaging />} />
-          <Route path="automation" element={<AutomationWorkflow />} />
-          <Route path="counselors" element={<CounselorHub />} />
-          <Route path="analytics" element={<AnalyticsDashboard />} />
-        </Route>
-
-        <Route path="/counselor" element={<CounselorProtectedRoute><CounselorLayout /></CounselorProtectedRoute>}>
-          <Route index element={<CounselorDashboard />} />
+        <Route path="/admin" element={<ProtectedRoute><LeadsProvider><Layout /></LeadsProvider></ProtectedRoute>}>
+          <Route index element={<Suspense fallback={<p className="text-gray-400 text-center mt-10">Loading...</p>}><DashboardHome /></Suspense>} />
+          <Route path="admissions" element={<Suspense fallback={<p className="text-gray-400 text-center mt-10">Loading...</p>}><AdmissionsPipeline /></Suspense>} />
+          <Route path="students" element={<Suspense fallback={<p className="text-gray-400 text-center mt-10">Loading...</p>}><StudentRecords /></Suspense>} />
+          <Route path="import" element={<Suspense fallback={<p className="text-gray-400 text-center mt-10">Loading...</p>}><ImportLeads /></Suspense>} />
+          <Route path="staff" element={<Suspense fallback={<p className="text-gray-400 text-center mt-10">Loading...</p>}><Staff /></Suspense>} />
+          <Route path="reports" element={<Suspense fallback={<p className="text-gray-400 text-center mt-10">Loading...</p>}><AnalyticsDashboard /></Suspense>} />
+          <Route path="automation" element={<Suspense fallback={<p className="text-gray-400 text-center mt-10">Loading...</p>}><AutomationWorkflow /></Suspense>} />
+          <Route path="assignment" element={<Suspense fallback={<p className="text-gray-400 text-center mt-10">Loading...</p>}><CounselorHub /></Suspense>} />
         </Route>
       </Routes>
     </BrowserRouter>

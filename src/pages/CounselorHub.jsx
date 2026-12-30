@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
+import { useLeads } from '../context/leadsStore'
 import { pickCounselor } from '../utils/counselorAssignment'
 import { categoryColor } from '../utils/scoring'
 import { safeRun } from '../utils/safeRun'
 import { createBrandedDoc, addSectionTitle, addTable, saveDoc } from '../utils/pdfExport'
 import ExportMenu from '../components/ExportMenu'
 import { exportMultiSectionCSV, exportToExcel } from '../utils/dataExport'
-import { UserCheck, Zap, Flame, Loader2, Phone, Mail, Hand, CheckSquare, Square, MessageSquare, Send } from 'lucide-react'
+import { UserCheck, Zap, Loader2, Phone, Mail, Hand, CheckSquare, Square, MessageSquare, Send, Search, X, ArrowRight } from 'lucide-react'
 
 const statusStyles = {
   Active: 'bg-green-100 text-green-700',
@@ -16,18 +17,25 @@ const statusStyles = {
 const STATUSES = ['Active', 'On Leave', 'Inactive']
 
 function CounselorHub() {
-  const [leads, setLeads] = useState([])
+  const { leads, refreshLeads } = useLeads()
   const [counselors, setCounselors] = useState([])
   const [assigning, setAssigning] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [statusMsg, setStatusMsg] = useState('')
 
-  // Manual assignment state
+  // Manual/bulk assignment state (works for ALL unassigned leads, not just hot)
   const [manualOpen, setManualOpen] = useState(false)
   const [manualLeadIds, setManualLeadIds] = useState([])
   const [manualCounselor, setManualCounselor] = useState('')
   const [manualAssigning, setManualAssigning] = useState(false)
   const [viewingNotes, setViewingNotes] = useState(null)
+
+  // Search/filter state
+  const [search, setSearch] = useState('')
+  const [minScore, setMinScore] = useState(0)
+
+  // Quick assign per-lead dropdown state
+  const [quickAssign, setQuickAssign] = useState({})
 
   // Messaging state
   const [msgOpen, setMsgOpen] = useState(false)
@@ -35,62 +43,46 @@ function CounselorHub() {
   const [msgText, setMsgText] = useState('')
   const [sendingMsg, setSendingMsg] = useState(false)
 
-  useEffect(() => { fetchData() }, [])
-
-  const fetchData = async () => {
-    const { data: leadData } = await supabase.from('leads').select('*').order('score', { ascending: false })
+  const fetchCounselors = async () => {
     const { data: counselorData } = await supabase.from('counselors').select('*').order('name')
-    setLeads(leadData || [])
     setCounselors(counselorData || [])
   }
+
+  const fetchData = () => {
+    refreshLeads()
+    fetchCounselors()
+  }
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { fetchCounselors() }, [])
 
   const updateCounselorStatus = async (id, newStatus) => {
     await supabase.from('counselors').update({ status: newStatus }).eq('id', id)
     fetchData()
   }
 
-  const hotUnassigned = leads.filter((l) => l.score > 80 && !l.counselor_id && !['Enrolled', 'Rejected'].includes(l.status))
-  const assignedLeads = leads.filter((l) => l.counselor_id)
+  const counselorName = (id) => counselors.find((c) => c.id === id)?.name || 'Unassigned'
+  const leadCountFor = (counselorId) => leads.filter((l) => l.counselor_id === counselorId).length
+
   const activeCounselors = counselors.filter((c) => (c.status || 'Active') === 'Active')
   const onLeaveCounselors = counselors.filter((c) => c.status === 'On Leave')
   const inactiveCounselors = counselors.filter((c) => c.status === 'Inactive')
 
-  const counselorName = (id) => counselors.find((c) => c.id === id)?.name || 'Unknown'
-  const leadCountFor = (counselorId) => assignedLeads.filter((l) => l.counselor_id === counselorId).length
+  // ALL unassigned leads (basic + hot), not just hot
+  const allUnassigned = leads.filter((l) => !l.counselor_id && !['Enrolled', 'Rejected'].includes(l.status))
 
-  const runAutoAssign = async () => {
-    await safeRun({
-      setLoading: setAssigning,
-      setStatusMsg,
-      action: async () => {
-        if (activeCounselors.length === 0) return '⚠️ No Active counselors available. Set at least one counselor to Active first.'
-        let working = [...assignedLeads]
-        let count = 0
-        let failed = 0
+  // Filtered unassigned leads for the manual/bulk panel
+  const filteredUnassigned = allUnassigned.filter((l) => {
+    const q = search.toLowerCase()
+    const matchesSearch = !q || l.name?.toLowerCase().includes(q) || l.email?.toLowerCase().includes(q) || l.phone?.includes(q) || l.course_interest?.toLowerCase().includes(q)
+    const matchesScore = !minScore || (l.score ?? 0) >= minScore
+    return matchesSearch && matchesScore
+  })
 
-        for (const lead of hotUnassigned) {
-          try {
-            const counselor = pickCounselor(activeCounselors, working)
-            if (!counselor) throw new Error('No active counselors found.')
-            const { error } = await supabase.from('leads').update({ counselor_id: counselor.id, status: 'Qualified' }).eq('id', lead.id)
-            if (error) throw error
-            await supabase.from('messages').insert([{ counselor_id: counselor.id, sender_name: 'System', message: `New hot lead auto-assigned: ${lead.name}` }])
-            working.push({ counselor_id: counselor.id })
-            count++
-          } catch (err) {
-            console.error(`Failed to assign ${lead.name}:`, err.message)
-            failed++
-          }
-        }
-        fetchData()
-        if (count === 0 && failed === 0) return 'No unassigned hot leads right now.'
-        return `✅ Assigned ${count} hot lead(s) to Active counselors.${failed > 0 ? ` ⚠️ ${failed} failed — check console.` : ''}`
-      }
-    })
-  }
+  const assignedLeads = leads.filter((l) => l.counselor_id)
 
   const toggleManualLead = (id) => setManualLeadIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])
-  const selectAllManual = () => setManualLeadIds(hotUnassigned.map((l) => l.id))
+  const selectAllManual = () => setManualLeadIds(filteredUnassigned.map((l) => l.id))
   const clearAllManual = () => setManualLeadIds([])
 
   const handleManualAssign = async () => {
@@ -105,7 +97,7 @@ function CounselorHub() {
           try {
             const { error } = await supabase.from('leads').update({ counselor_id: manualCounselor, status: 'Qualified' }).eq('id', leadId)
             if (error) throw error
-            const leadName = leads.find(l => l.id === leadId)?.name || 'a student'
+            const leadName = leads.find((l) => l.id === leadId)?.name || 'a student'
             await supabase.from('messages').insert([{ counselor_id: manualCounselor, sender_name: 'Admin', message: `New lead assigned to you: ${leadName}` }])
             count++
           } catch (err) {
@@ -113,11 +105,57 @@ function CounselorHub() {
             failed++
           }
         }
-        const cName = counselorName(manualCounselor)
         setManualLeadIds([])
         setManualCounselor('')
         fetchData()
-        return `✅ Assigned ${count} lead(s) to ${cName}.${failed > 0 ? ` ⚠️ ${failed} failed — check console.` : ''}`
+        return `✅ Assigned ${count} lead(s) to ${counselorName(manualCounselor)}.${failed > 0 ? ` ⚠️ ${failed} failed — check console.` : ''}`
+      },
+    })
+  }
+
+  const runAutoAssign = async () => {
+    await safeRun({
+      setLoading: setAssigning,
+      setStatusMsg,
+      action: async () => {
+        if (activeCounselors.length === 0) return '⚠️ No Active counselors available. Set at least one counselor to Active first.'
+        let working = [...assignedLeads]
+        let count = 0
+        let failed = 0
+
+        for (const lead of allUnassigned) {
+          try {
+            const counselor = pickCounselor(activeCounselors, working)
+            if (!counselor) throw new Error('No active counselors found.')
+            const { error } = await supabase.from('leads').update({ counselor_id: counselor.id, status: 'Qualified' }).eq('id', lead.id)
+            if (error) throw error
+            await supabase.from('messages').insert([{ counselor_id: counselor.id, sender_name: 'System', message: `New lead assigned to you: ${lead.name}` }])
+            working.push({ counselor_id: counselor.id })
+            count++
+          } catch (err) {
+            console.error(`Failed to assign ${lead.name}:`, err.message)
+            failed++
+          }
+        }
+        fetchData()
+        if (count === 0 && failed === 0) return 'No unassigned leads right now.'
+        return `✅ Assigned ${count} lead(s) to Active counselors.${failed > 0 ? ` ⚠️ ${failed} failed — check console.` : ''}`
+      },
+    })
+  }
+
+  const handleQuickAssign = async (leadId, counselorId) => {
+    setQuickAssign((q) => ({ ...q, [leadId]: counselorId }))
+    await safeRun({
+      setLoading: () => {},
+      setStatusMsg,
+      action: async () => {
+        const { error } = await supabase.from('leads').update({ counselor_id: counselorId, status: 'Qualified' }).eq('id', leadId)
+        if (error) throw error
+        const leadName = leads.find((l) => l.id === leadId)?.name || 'a student'
+        await supabase.from('messages').insert([{ counselor_id: counselorId, sender_name: 'Admin', message: `New lead assigned to you: ${leadName}` }])
+        fetchData()
+        return `✅ "${leadName}" assigned to ${counselorName(counselorId)}`
       },
     })
   }
@@ -127,12 +165,12 @@ function CounselorHub() {
       setLoading: setExporting,
       setStatusMsg,
       action: async () => {
-        const doc = createBrandedDoc('Counselor Report', `${counselors.length} counselor(s)`)
+        const doc = createBrandedDoc('Counselor Report', `${counselors.length} counselor(s), ${assignedLeads.length} assigned lead(s)`)
         let y = addSectionTitle(doc, 'Counselor Directory', 44)
         y = addTable(doc, ['Name', 'Email', 'Phone', 'Department', 'Status', 'Leads Assigned'], counselors.map((c) => [c.name || '-', c.email || '-', c.phone || '-', c.specialization || '-', c.status || 'Active', String(leadCountFor(c.id))]), y)
         y = addSectionTitle(doc, 'Assigned Leads', y)
         addTable(doc, ['Lead', 'Priority', 'Counselor', 'Status'], assignedLeads.map((lead) => [lead.name || '-', lead.score > 70 ? 'HOT' : lead.score > 40 ? 'WARM' : 'COLD', counselorName(lead.counselor_id), lead.status || '-']), y)
-        saveDoc(doc, `EFOS_Counselor_Report_${Date.now()}.pdf`)
+        saveDoc(doc, `VidyaHelp ES CRM_Counselor_Report_${Date.now()}.pdf`)
         return '✅ Export downloaded.'
       },
     })
@@ -149,9 +187,14 @@ function CounselorHub() {
         title: 'Assigned Leads',
         headers: ['Lead', 'Priority', 'Counselor', 'Status'],
         rows: assignedLeads.map(l => [l.name, l.score > 70 ? 'HOT' : 'COLD', counselorName(l.counselor_id), l.status])
+      },
+      {
+        title: 'Unassigned Leads',
+        headers: ['Lead', 'Priority', 'Course', 'Score'],
+        rows: allUnassigned.map(l => [l.name, l.score > 70 ? 'HOT' : l.score > 40 ? 'WARM' : 'COLD', l.course_interest || '-', l.score])
       }
     ]
-    exportMultiSectionCSV(sections, `EFOS_Admin_Report_${Date.now()}.csv`)
+    exportMultiSectionCSV(sections, `VidyaHelp ES CRM_Admin_Report_${Date.now()}.csv`)
   }
 
   const handleExportExcel = () => {
@@ -165,9 +208,14 @@ function CounselorHub() {
         name: 'Assigned Leads',
         headers: ['Lead', 'Priority', 'Counselor', 'Status'],
         rows: assignedLeads.map(l => [l.name, l.score > 70 ? 'HOT' : 'COLD', counselorName(l.counselor_id), l.status])
+      },
+      {
+        name: 'Unassigned Leads',
+        headers: ['Lead', 'Priority', 'Course', 'Score'],
+        rows: allUnassigned.map(l => [l.name, l.score > 70 ? 'HOT' : l.score > 40 ? 'WARM' : 'COLD', l.course_interest || '-', l.score])
       }
     ]
-    exportToExcel(sheets, `EFOS_Admin_Report_${Date.now()}.xlsx`)
+    exportToExcel(sheets, `VidyaHelp ES CRM_Admin_Report_${Date.now()}.xlsx`)
   }
 
   const handleSendMessage = async () => {
@@ -186,7 +234,35 @@ function CounselorHub() {
         setMsgText('')
         setMsgOpen(false)
         return '✅ Message sent successfully to ' + (msgTarget === 'all' ? 'All Counselors' : counselorName(msgTarget))
-      }
+      },
+    })
+  }
+
+  const handleUnassign = async (leadId) => {
+    await safeRun({
+      setLoading: () => {},
+      setStatusMsg,
+      action: async () => {
+        const { error } = await supabase.from('leads').update({ counselor_id: null, status: 'Qualified' }).eq('id', leadId)
+        if (error) throw error
+        fetchData()
+        return `✅ Lead unassigned successfully.`
+      },
+    })
+  }
+
+  const handleReassign = async (leadId, newCounselorId) => {
+    await safeRun({
+      setLoading: () => {},
+      setStatusMsg,
+      action: async () => {
+        const { error } = await supabase.from('leads').update({ counselor_id: newCounselorId }).eq('id', leadId)
+        if (error) throw error
+        const leadName = leads.find((l) => l.id === leadId)?.name || 'a student'
+        await supabase.from('messages').insert([{ counselor_id: newCounselorId, sender_name: 'Admin', message: `Lead reassigned to you: ${leadName}` }])
+        fetchData()
+        return `✅ "${leadName}" reassigned to ${counselorName(newCounselorId)}`
+      },
     })
   }
 
@@ -218,31 +294,31 @@ function CounselorHub() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">Counselor Assignment</h1>
-          <p className="text-sm text-gray-500">Auto-routes leads scoring above 80 to Active counselors</p>
+          <h1 className="text-2xl font-bold text-gray-800">Lead Assignment</h1>
+          <p className="text-sm text-gray-500">Manually or bulk-assign any lead (basic or hot) to an active counselor</p>
         </div>
-        
+
         <div className="flex flex-wrap gap-2">
           <ExportMenu onPDF={handleExportPDF} onCSV={handleExportCSV} onExcel={handleExportExcel} loading={exporting} />
-          
+
           <button onClick={() => setMsgOpen(!msgOpen)}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium shadow-sm transition-all ${
               msgOpen ? 'bg-primary text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
             }`}>
             <MessageSquare size={16} /> Message Counselors
           </button>
-          
+
           <button onClick={() => setManualOpen(!manualOpen)}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium shadow-sm transition-all ${
               manualOpen ? 'bg-gray-800 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
             }`}>
-            <Hand size={16} /> Manually Assign Hot Lead
+            <Hand size={16} /> Manually Assign ({filteredUnassigned.length} available)
           </button>
-          
+
           <button onClick={runAutoAssign} disabled={assigning}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-semibold shadow-lg shadow-primary/30 hover:scale-[1.02] transition-all disabled:opacity-60">
             {assigning ? <Loader2 className="animate-spin" size={18} /> : <Zap size={18} />}
-            {assigning ? 'Assigning...' : 'Auto-Assign'}
+            {assigning ? 'Assigning...' : 'Auto-Assign All'}
           </button>
         </div>
       </div>
@@ -278,21 +354,46 @@ function CounselorHub() {
 
       {manualOpen && (
         <div className="bg-white/80 backdrop-blur-xl border border-white shadow-lg rounded-2xl p-5 mb-8">
-          <h3 className="text-sm font-semibold text-gray-600 mb-3 flex items-center gap-2"><Hand size={16} className="text-gray-500" /> Manually Assign Hot Lead(s)</h3>
-          <p className="text-xs text-gray-400 mb-4">Select as many leads as you like, then pick one counselor to assign them all to.</p>
-          {hotUnassigned.length === 0 ? (
-            <p className="text-sm text-amber-600">No unassigned hot leads available right now.</p>
+          <h3 className="text-sm font-semibold text-gray-600 mb-1 flex items-center gap-2"><Hand size={16} className="text-gray-500" /> Manually Assign Leads</h3>
+          <p className="text-xs text-gray-400 mb-4">Select leads (any priority — basic or hot) and assign them all to one counselor.</p>
+
+          <div className="flex flex-col sm:flex-row gap-3 mb-4">
+            <div className="relative flex-1">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search leads by name, email, phone or course..."
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-white border border-gray-200 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-xs text-gray-500 whitespace-nowrap">Min score:</label>
+              <input
+                type="number"
+                value={minScore}
+                onChange={(e) => setMinScore(Number(e.target.value) || 0)}
+                className="w-24 px-3 py-2.5 rounded-xl bg-white border border-gray-200 text-sm outline-none focus:border-primary"
+              />
+            </div>
+            <button onClick={() => { setSearch(''); setMinScore(0) }} className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-gray-100 text-gray-600 text-xs font-medium hover:bg-gray-200">
+              <X size={14} /> Clear
+            </button>
+          </div>
+
+          {filteredUnassigned.length === 0 ? (
+            <p className="text-sm text-amber-600">No unassigned leads match your filters right now.</p>
           ) : (
             <>
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-medium text-gray-500">{manualLeadIds.length} of {hotUnassigned.length} selected</span>
+                <span className="text-xs font-medium text-gray-500">{manualLeadIds.length} of {filteredUnassigned.length} selected</span>
                 <div className="flex gap-3">
                   <button onClick={selectAllManual} className="text-xs font-medium text-primary hover:text-accent">Select All</button>
                   <button onClick={clearAllManual} className="text-xs font-medium text-gray-400 hover:text-gray-600">Clear</button>
                 </div>
               </div>
-              <div className="border border-gray-200 rounded-xl max-h-56 overflow-y-auto mb-4 divide-y divide-gray-100">
-                {hotUnassigned.map((lead) => {
+              <div className="border border-gray-200 rounded-xl max-h-64 overflow-y-auto mb-4 divide-y divide-gray-100">
+                {filteredUnassigned.map((lead) => {
                   const checked = manualLeadIds.includes(lead.id)
                   return (
                     <label key={lead.id} className="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors">
@@ -300,7 +401,7 @@ function CounselorHub() {
                       {checked ? <CheckSquare size={14} className="text-primary shrink-0" /> : <Square size={14} className="text-gray-300 shrink-0" />}
                       <span className="flex-1 text-sm font-medium text-gray-700 truncate">{lead.name}</span>
                       <span className="text-xs text-gray-400 shrink-0">{lead.course_interest || '—'}</span>
-                      <span className="text-xs font-semibold text-red-500 shrink-0">Score: {lead.score}</span>
+                      <span className={`text-xs font-semibold shrink-0 ${lead.score > 70 ? 'text-red-500' : lead.score > 40 ? 'text-amber-500' : 'text-blue-500'}`}>Score: {lead.score}</span>
                     </label>
                   )
                 })}
@@ -319,28 +420,71 @@ function CounselorHub() {
         </div>
       )}
 
-      <div className="bg-white/80 backdrop-blur-xl border border-white shadow-lg rounded-2xl p-5 mb-8">
-        <h3 className="text-sm font-semibold text-gray-600 mb-3 flex items-center gap-2"><Flame size={16} className="text-red-500" /> Hot Leads Awaiting ({hotUnassigned.length})</h3>
-        {hotUnassigned.length === 0 ? (
-          <p className="text-gray-400 text-sm">No unassigned hot leads right now.</p>
-        ) : (
-          <div className="space-y-2">
-            {hotUnassigned.map((lead) => (
-              <div key={lead.id} className="flex flex-wrap justify-between items-center gap-2 bg-red-50 px-4 py-2.5 rounded-xl text-sm">
-                <span className="font-medium text-gray-700">{lead.name}</span>
-                <span className="font-semibold text-red-500">Score: {lead.score}</span>
-              </div>
-            ))}
-          </div>
-        )}
+      {/* Unassigned leads quick-assign table */}
+      <div className="bg-white/80 backdrop-blur-xl border border-white shadow-lg rounded-2xl overflow-hidden mb-8">
+        <div className="px-5 pt-4 pb-2 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-gray-600 flex items-center gap-2"><ArrowRight size={16} className="text-primary" /> Unassigned Leads ({allUnassigned.length})</h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-gray-50 text-gray-500 text-left">
+                <th className="px-5 py-2 font-medium">Lead</th>
+                <th className="px-5 py-2 font-medium">Priority</th>
+                <th className="px-5 py-2 font-medium">Course</th>
+                <th className="px-5 py-2 font-medium">Score</th>
+                <th className="px-5 py-2 font-medium">Assign To</th>
+              </tr>
+            </thead>
+            <tbody>
+              {allUnassigned.length === 0 && <tr><td colSpan="5" className="text-center py-6 text-gray-400">No unassigned leads.</td></tr>}
+              {allUnassigned.map((lead) => (
+                <tr key={lead.id} className="border-t border-gray-100">
+                  <td className="px-5 py-3 font-medium text-gray-700">{lead.name}</td>
+                  <td className="px-5 py-3"><span className={`px-3 py-1 rounded-full text-xs font-medium ${categoryColor(lead.score > 70 ? 'Hot' : lead.score > 40 ? 'Warm' : 'Cold').bg} ${categoryColor(lead.score > 70 ? 'Hot' : lead.score > 40 ? 'Warm' : 'Cold').text}`}>{lead.score > 70 ? 'HOT' : lead.score > 40 ? 'WARM' : 'COLD'}</span></td>
+                  <td className="px-5 py-3 text-gray-500">{lead.course_interest || '—'}</td>
+                  <td className={`px-5 py-3 font-semibold ${lead.score > 70 ? 'text-red-500' : lead.score > 40 ? 'text-amber-500' : 'text-blue-500'}`}>{lead.score}</td>
+                  <td className="px-5 py-3">
+                    <select
+                      value={quickAssign[lead.id] || ''}
+                      onChange={(e) => handleQuickAssign(lead.id, e.target.value)}
+                      className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm outline-none focus:border-primary"
+                    >
+                      <option value="">Quick assign...</option>
+                      {activeCounselors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mb-8">
         {activeCounselors.map((c) => <CounselorCard key={c.id} c={c} />)}
       </div>
 
+      {onLeaveCounselors.length > 0 && (
+        <div className="mb-8">
+          <h3 className="text-sm font-semibold text-gray-600 mb-3">On Leave ({onLeaveCounselors.length})</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            {onLeaveCounselors.map((c) => <CounselorCard key={c.id} c={c} />)}
+          </div>
+        </div>
+      )}
+
+      {inactiveCounselors.length > 0 && (
+        <div className="mb-8">
+          <h3 className="text-sm font-semibold text-gray-600 mb-3">Inactive ({inactiveCounselors.length})</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            {inactiveCounselors.map((c) => <CounselorCard key={c.id} c={c} />)}
+          </div>
+        </div>
+      )}
+
       <div className="bg-white/80 backdrop-blur-xl border border-white shadow-lg rounded-2xl overflow-hidden">
-        <h3 className="text-sm font-semibold text-gray-600 px-5 pt-4 pb-2">Assigned Leads</h3>
+        <h3 className="text-sm font-semibold text-gray-600 px-5 pt-4 pb-2">Assigned Leads ({assignedLeads.length})</h3>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -357,22 +501,35 @@ function CounselorHub() {
               {assignedLeads.map((lead) => {
                 const colors = categoryColor(lead.score > 70 ? 'Hot' : lead.score > 40 ? 'Warm' : 'Cold')
                 return (
-                  <tr key={lead.id} className="border-t border-gray-100">
-                    <td className="px-5 py-3 font-medium text-gray-700">{lead.name}</td>
-                    <td className="px-5 py-3"><span className={`px-3 py-1 rounded-full text-xs font-medium ${colors.bg} ${colors.text}`}>{lead.score > 70 ? 'HOT' : lead.score > 40 ? 'WARM' : 'COLD'}</span></td>
-                    <td className="px-5 py-3 text-gray-600">{counselorName(lead.counselor_id)}</td>
-                    <td className="px-5 py-3 text-gray-500">{lead.status}</td>
-                    <td className="px-5 py-3">
-                      {lead.notes ? <button onClick={() => setViewingNotes(lead)} className="px-3 py-1.5 rounded-lg bg-primary/10 text-primary text-xs font-medium hover:bg-primary hover:text-white transition-all">View Notes</button> : <span className="text-xs text-gray-400">No notes</span>}
-                    </td>
-                  </tr>
+                <tr key={lead.id} className="border-t border-gray-100">
+                  <td className="px-5 py-3 font-medium text-gray-700">{lead.name}</td>
+                  <td className="px-5 py-3"><span className={`px-3 py-1 rounded-full text-xs font-medium ${colors.bg} ${colors.text}`}>{lead.score > 70 ? 'HOT' : lead.score > 40 ? 'WARM' : 'COLD'}</span></td>
+                  <td className="px-5 py-3 text-gray-600">{counselorName(lead.counselor_id)}</td>
+                  <td className="px-5 py-3 text-gray-500">{lead.status}</td>
+                  <td className="px-5 py-3">
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={lead.counselor_id || ''}
+                        onChange={(e) => handleReassign(lead.id, e.target.value)}
+                        className="px-2 py-1 rounded-lg border border-gray-200 text-xs outline-none focus:border-primary"
+                      >
+                        <option value="">Reassign...</option>
+                        {counselors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                      <button onClick={() => handleUnassign(lead.id)} className="px-2 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-medium hover:bg-red-100 transition-all">
+                        Unassign
+                      </button>
+                      {lead.notes ? <button onClick={() => setViewingNotes(lead)} className="px-3 py-1.5 rounded-lg bg-primary/10 text-primary text-xs font-medium hover:bg-primary hover:text-white transition-all">Notes</button> : <span className="text-xs text-gray-400">No notes</span>}
+                    </div>
+                  </td>
+                </tr>
                 )
               })}
             </tbody>
           </table>
         </div>
       </div>
-      
+
       {viewingNotes && (
         <>
           <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-40" onClick={() => setViewingNotes(null)} />

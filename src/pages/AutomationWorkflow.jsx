@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
+import { useLeads } from '../context/leadsStore'
 import { generateFollowUpMessage } from '../utils/aiMessage'
 import { FOLLOWUP_DAYS, getDueDay } from '../utils/automation'
 import { safeRun } from '../utils/safeRun'
@@ -29,7 +30,7 @@ const CHANNEL_OPTIONS = [
 const ALL_SUB_CHANNELS = ['WhatsApp', 'SMS', 'Telegram', 'Email']
 
 function AutomationWorkflow() {
-  const [leads, setLeads] = useState([])
+  const { leads, refreshLeads } = useLeads()
   const [logs, setLogs] = useState([])
   const [running, setRunning] = useState(false)
   const [statusMsg, setStatusMsg] = useState('')
@@ -43,34 +44,38 @@ function AutomationWorkflow() {
   const [attachEnabled, setAttachEnabled] = useState(false)
   const [file, setFile] = useState(null)
 
-  useEffect(() => { fetchData() }, [])
-
   useEffect(() => {
     if (!toast) return
     const t = setTimeout(() => setToast(''), 2200)
     return () => clearTimeout(t)
   }, [toast])
 
+/* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const lead = leads.find((l) => l.id === selectedLead)
     setChatIdInput(lead?.telegram_chat_id || '')
   }, [selectedLead, leads])
 
-  const fetchData = async () => {
-    const { data: leadData } = await supabase.from('leads').select('*').order('created_at', { ascending: false })
-    setLeads(leadData || [])
+  const fetchLogs = async () => {
     const { data: logData } = await supabase
       .from('follow_ups')
       .select('*, leads(name)')
-      .order('sent_at', { ascending: false })
+      .order('created_at', { ascending: false })
       .limit(15)
     setLogs(logData || [])
   }
 
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    fetchLogs()
+  }, [])
+  /* eslint-enable react-hooks/set-state-in-effect */
+
   const saveChatId = async () => {
     if (!selectedLead) return
     await supabase.from('leads').update({ telegram_chat_id: chatIdInput || null }).eq('id', selectedLead)
-    fetchData()
+    refreshLeads()
+    fetchLogs()
   }
 
   const deliverMessage = async (lead, channelName, day, fileToSend) => {
@@ -79,7 +84,7 @@ function AutomationWorkflow() {
     if (channelName === 'Telegram') {
       await sendTelegramWithOptionalFile(lead.telegram_chat_id, message, fileToSend)
     } else if (channelName === 'Email') {
-      await sendEmail({ toEmail: lead.email, toName: lead.name, subject: 'A message from EFOS', message, file: fileToSend })
+      await sendEmail({ toEmail: lead.email, toName: lead.name, subject: 'A message from VidyaHelp ES CRM', message, file: fileToSend })
     }
 
     await supabase.from('follow_ups').insert([{ lead_id: lead.id, day_number: day, channel: channelName, message }])
@@ -123,7 +128,7 @@ function AutomationWorkflow() {
             }
           }
         }
-        fetchData()
+        fetchLogs()
         if (sentCount === 0 && failCount === 0) return 'No leads due for follow-up right now.'
         return `✅ Sent ${sentCount} follow-up(s) via ${channel}.${failCount > 0 ? ` ⚠️ ${failCount} failed — check console.` : ''}`
       }
@@ -138,9 +143,9 @@ function AutomationWorkflow() {
       action: async () => {
         const lead = leads.find((l) => l.id === selectedLead)
         const outcomes = await deliverToLead(lead, selectedDay, channel, attachEnabled ? file : null)
-        fetchData()
+        fetchLogs()
         setToast('Success! Message sent.')
-        return outcomes.join('  ·  ')
+        return outcomes.join('  Â·  ')
       },
     })
   }
@@ -149,7 +154,7 @@ function AutomationWorkflow() {
     const { data, error } = await supabase
       .from('follow_ups')
       .select('*, leads(name)')
-      .order('sent_at', { ascending: false })
+      .order('created_at', { ascending: false })
     if (error) throw error
     const headers = ['Lead', 'Day', 'Channel', 'Message', 'Sent At']
     const rows = data.map((log) => [
@@ -157,7 +162,7 @@ function AutomationWorkflow() {
       `Day ${log.day_number}`,
       log.channel || '-',
       log.message || '-',
-      new Date(log.sent_at).toLocaleString(),
+      new Date(log.created_at).toLocaleString(),
     ])
     return { headers, rows, count: data.length }
   }
@@ -170,7 +175,7 @@ function AutomationWorkflow() {
         const { headers, rows, count } = await fetchExportData()
         const doc = createBrandedDoc('Automation Follow-Up Report', `${count} follow-up(s) sent`)
         addTable(doc, headers, rows.map((r) => [r[0], r[1], r[2], String(r[3]).slice(0, 90), r[4]]), 44)
-        saveDoc(doc, `EFOS_Automation_Report_${Date.now()}.pdf`)
+        saveDoc(doc, `VidyaHelp ES CRM_Automation_Report_${Date.now()}.pdf`)
         return '✅ PDF downloaded.'
       },
     })
@@ -182,7 +187,7 @@ function AutomationWorkflow() {
       setStatusMsg,
       action: async () => {
         const { headers, rows } = await fetchExportData()
-        exportToCSV(headers, rows, `EFOS_Automation_Report_${Date.now()}.csv`)
+        exportToCSV(headers, rows, `VidyaHelp ES CRM_Automation_Report_${Date.now()}.csv`)
         return '✅ CSV downloaded.'
       },
     })
@@ -194,7 +199,7 @@ function AutomationWorkflow() {
       setStatusMsg,
       action: async () => {
         const { headers, rows } = await fetchExportData()
-        exportToExcel([{ name: 'Follow-Ups', headers, rows }], `EFOS_Automation_Report_${Date.now()}.xlsx`)
+        exportToExcel([{ name: 'Follow-Ups', headers, rows }], `VidyaHelp ES CRM_Automation_Report_${Date.now()}.xlsx`)
         return '✅ Excel file downloaded.'
       },
     })
@@ -327,7 +332,7 @@ function AutomationWorkflow() {
                   <td className="px-5 py-3 text-gray-600">Day {log.day_number}</td>
                   <td className="px-5 py-3 text-gray-600">{log.channel}</td>
                   <td className="px-5 py-3 text-gray-500 max-w-xs truncate">{log.message}</td>
-                  <td className="px-5 py-3 text-gray-400 text-xs">{new Date(log.sent_at).toLocaleString()}</td>
+                  <td className="px-5 py-3 text-gray-400 text-xs">{new Date(log.created_at).toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>

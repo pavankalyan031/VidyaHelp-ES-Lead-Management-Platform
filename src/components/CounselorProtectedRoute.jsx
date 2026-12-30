@@ -1,27 +1,13 @@
-import { useEffect, useState, createContext, useContext } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
-
-export const CounselorContext = createContext(null)
-export const useCounselor = () => useContext(CounselorContext)
+import { CounselorContext } from './CounselorContext'
 
 function CounselorProtectedRoute({ children }) {
   const [status, setStatus] = useState('loading')
   const [counselor, setCounselor] = useState(null)
 
-    useEffect(() => {
-    // If user didn't check "Remember me", clear session on new browser open
-    const isTemp = sessionStorage.getItem('efos_temp_session')
-    if (!isTemp && localStorage.getItem('efos_temp_flag')) {
-      supabase.auth.signOut()
-      localStorage.removeItem('efos_temp_flag')
-      setStatus('unauthorized')
-      return
-    }
-    checkAccess()
-  }, [])
-
-  const checkAccess = async () => {
+    const checkAccess = async () => {
     const { data: { session } } = await supabase.auth.getSession()
     if (!session) {
       setStatus('unauthorized')
@@ -42,6 +28,20 @@ function CounselorProtectedRoute({ children }) {
     setCounselor(data)
     setStatus('authorized')
   }
+
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    // If user didn't check "Remember me", clear session on new browser open
+    const isTemp = sessionStorage.getItem('vidyahelp_temp_session')
+    if (!isTemp && localStorage.getItem('vidyahelp_temp_flag')) {
+      supabase.auth.signOut()
+      localStorage.removeItem('vidyahelp_temp_flag')
+      setStatus('unauthorized')
+      return
+    }
+    checkAccess()
+  }, [])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   if (status === 'loading') {
     return (
@@ -66,3 +66,4 @@ function CounselorProtectedRoute({ children }) {
 }
 
 export default CounselorProtectedRoute
+

@@ -1,17 +1,17 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Users, UserPlus, BrainCircuit, MessageSquare, Workflow, BarChart3, UserCheck, LogOut, Menu, X } from 'lucide-react'
+import { LayoutDashboard, Users, GraduationCap, UploadCloud, Workflow, BarChart3, UserCheck, LogOut, Menu, X } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 
 const navItems = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/admin/leads', label: 'Lead Management', icon: Users },
-  { to: '/admin/register', label: 'Add', icon: UserPlus },
-  { to: '/admin/scoring', label: 'AI Scoring', icon: BrainCircuit },
-  { to: '/admin/messaging', label: 'AI Messaging', icon: MessageSquare },
+  { to: '/admin/admissions', label: 'Admissions Pipeline', icon: Users },
+  { to: '/admin/students', label: 'Student Records', icon: GraduationCap },
+  { to: '/admin/import', label: 'Import Leads', icon: UploadCloud },
+  { to: '/admin/assignment', label: 'Lead Assignment', icon: Users },
+  { to: '/admin/staff', label: 'Staff', icon: UserCheck },
+  { to: '/admin/reports', label: 'Reports & Analytics', icon: BarChart3 },
   { to: '/admin/automation', label: 'Automation', icon: Workflow },
-  { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
-  { to: '/admin/counselors', label: 'Counselors', icon: UserCheck },
 ]
 
 function Layout() {
@@ -30,8 +30,8 @@ function Layout() {
 
       <div className="md:hidden fixed top-0 left-0 right-0 h-14 bg-[#1e1b4b] text-white flex items-center justify-between px-4 z-30">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-secondary to-accent flex items-center justify-center font-bold text-sm">E</div>
-          <span className="font-semibold">EFOS AI</span>
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-secondary to-accent flex items-center justify-center font-bold text-sm">V</div>
+          <span className="font-semibold">VidyaHelp ES CRM</span>
         </div>
         <button onClick={() => setMobileOpen(true)} className="p-1.5">
           <Menu size={22} />
@@ -49,8 +49,8 @@ function Layout() {
       >
         <div className="flex items-center justify-between px-2 mb-8">
           <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-secondary to-accent flex items-center justify-center font-bold">E</div>
-            <span className="font-semibold text-lg">EFOS AI</span>
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-secondary to-accent flex items-center justify-center font-bold">V</div>
+            <span className="font-semibold text-lg">VidyaHelp ES CRM</span>
           </div>
           <button onClick={closeMobile} className="md:hidden text-indigo-200">
             <X size={20} />

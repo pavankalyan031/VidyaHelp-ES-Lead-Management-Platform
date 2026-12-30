@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef } from 'react'
+﻿import { useState, useEffect, useRef } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
-import { useCounselor } from './CounselorProtectedRoute'
+import { useCounselor } from './CounselorContext'
 import { Bell, LogOut, ChevronDown, Menu, X, LayoutDashboard } from 'lucide-react'
 import logo from '../assets/logo.jpg'
 
@@ -89,7 +89,7 @@ function CounselorLayout() {
       {/* Mobile Header */}
       <div className="md:hidden fixed top-0 left-0 right-0 h-14 bg-[#1e1b4b] text-white flex items-center justify-between px-4 z-30">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg overflow-hidden shrink-0"><img src={logo} alt="EFOS" className="w-full h-full object-cover"/></div>
+          <div className="w-8 h-8 rounded-lg overflow-hidden shrink-0"><img src={logo} alt="VidyaHelp ES CRM" className="w-full h-full object-cover"/></div>
           <span className="font-semibold text-sm">Counselor Portal</span>
         </div>
         <div className="flex items-center gap-3">
@@ -107,7 +107,7 @@ function CounselorLayout() {
       <aside className={`fixed md:static top-0 left-0 h-full w-64 bg-gradient-to-b from-[#1e1b4b] to-[#312e81] text-white flex flex-col py-6 px-4 z-50 transform transition-transform duration-300 ease-in-out ${mobileOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0`}>
         <div className="flex items-center justify-between px-2 mb-8">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl overflow-hidden shadow-md shrink-0"><img src={logo} alt="EFOS" className="w-full h-full object-cover"/></div>
+            <div className="w-9 h-9 rounded-xl overflow-hidden shadow-md shrink-0"><img src={logo} alt="VidyaHelp ES CRM" className="w-full h-full object-cover"/></div>
             <span className="font-semibold text-lg">Counselor Portal</span>
           </div>
           <button onClick={closeMobile} className="md:hidden text-indigo-200"><X size={20} /></button>

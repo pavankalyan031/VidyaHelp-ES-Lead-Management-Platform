@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
+import { useLeads } from '../context/leadsStore'
 import { calculateScore, categoryColor } from '../utils/scoring'
 import { createBrandedDoc, addTable, saveDoc } from '../utils/pdfExport'
 import { exportToCSV, exportToExcel } from '../utils/exportData'
@@ -8,33 +9,31 @@ import ScoreRing from '../components/ScoreRing'
 import { Zap } from 'lucide-react'
 
 function AIScoring() {
-  const [leads, setLeads] = useState([])
+  const { leads, refreshLeads } = useLeads()
   const [selected, setSelected] = useState(null)
   const [result, setResult] = useState(null)
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    fetchLeads()
-  }, [])
-
-  const fetchLeads = async (preserveSelectionId) => {
-    const { data, error } = await supabase.from('leads').select('*').order('created_at', { ascending: false })
-    if (!error) {
-      setLeads(data)
-      if (preserveSelectionId) {
-        const stillThere = data.find((l) => l.id === preserveSelectionId)
-        if (stillThere) {
-          selectLead(stillThere)
-          return
-        }
-      }
-      if (data.length > 0) selectLead(data[0])
-    }
-  }
-
   const selectLead = (lead) => {
     setSelected(lead)
     setResult(calculateScore(lead))
+  }
+
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (leads.length > 0 && !selected) selectLead(leads[0])
+  }, [leads, selected])
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  const loadLeads = (preserveSelectionId) => {
+    if (preserveSelectionId) {
+      const stillThere = leads.find((l) => l.id === preserveSelectionId)
+      if (stillThere) {
+        selectLead(stillThere)
+        return
+      }
+    }
+    if (leads.length > 0) selectLead(leads[0])
   }
 
   const saveScore = async () => {
@@ -42,7 +41,8 @@ function AIScoring() {
     setSaving(true)
     await supabase.from('leads').update({ score: result.total }).eq('id', selected.id)
     setSaving(false)
-    fetchLeads(selected.id)
+    refreshLeads()
+    loadLeads(selected.id)
   }
 
   const exportHeaders = ['Name', 'Category', 'Interest', 'Education', 'Engagement', 'Total']
@@ -54,10 +54,10 @@ function AIScoring() {
   const handleExportPDF = () => {
     const doc = createBrandedDoc('AI Lead Scoring Report', `${leads.length} lead(s) evaluated`)
     addTable(doc, exportHeaders, exportRows(), 44)
-    saveDoc(doc, `EFOS_AI_Scoring_Report_${Date.now()}.pdf`)
+    saveDoc(doc, `VidyaHelp ES CRM_AI_Scoring_Report_${Date.now()}.pdf`)
   }
-  const handleExportCSV = () => exportToCSV(exportHeaders, exportRows(), `EFOS_AI_Scoring_Report_${Date.now()}.csv`)
-  const handleExportExcel = () => exportToExcel([{ name: 'AI Scoring', headers: exportHeaders, rows: exportRows() }], `EFOS_AI_Scoring_Report_${Date.now()}.xlsx`)
+  const handleExportCSV = () => exportToCSV(exportHeaders, exportRows(), `VidyaHelp ES CRM_AI_Scoring_Report_${Date.now()}.csv`)
+  const handleExportExcel = () => exportToExcel([{ name: 'AI Scoring', headers: exportHeaders, rows: exportRows() }], `VidyaHelp ES CRM_AI_Scoring_Report_${Date.now()}.xlsx`)
 
   const colors = result ? categoryColor(result.category) : categoryColor('Cold')
 

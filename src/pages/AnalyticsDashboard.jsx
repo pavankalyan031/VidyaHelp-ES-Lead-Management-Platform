@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { supabase } from '../supabaseClient'
+﻿import { useLeads } from '../context/leadsStore'
 import { computeKPIs, sourceBreakdown, monthlyTrend, funnelBreakdown } from '../utils/analytics'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
 import { createBrandedDoc, addSectionTitle, addTable, saveDoc } from '../utils/pdfExport'
@@ -8,16 +7,7 @@ import ExportMenu from '../components/ExportMenu'
 import { Users, Flame, CheckCircle, TrendingUp, GraduationCap } from 'lucide-react'
 
 function AnalyticsDashboard() {
-  const [leads, setLeads] = useState([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => { fetchLeads() }, [])
-
-  const fetchLeads = async () => {
-    const { data, error } = await supabase.from('leads').select('*')
-    if (!error) setLeads(data)
-    setLoading(false)
-  }
+  const { leads, loading } = useLeads()
 
   const kpis = computeKPIs(leads)
   const sources = sourceBreakdown(leads)
@@ -64,11 +54,11 @@ function AnalyticsDashboard() {
       y = addSectionTitle(doc, s.title, y)
       y = addTable(doc, s.headers, s.rows, y)
     })
-    saveDoc(doc, `EFOS_Analytics_Report_${Date.now()}.pdf`)
+    saveDoc(doc, `VidyaHelp ES CRM_Analytics_Report_${Date.now()}.pdf`)
   }
 
-  const handleExportCSV = () => exportMultiSectionCSV(buildSections(), `EFOS_Analytics_Report_${Date.now()}.csv`)
-  const handleExportExcel = () => exportToExcel(buildSections(), `EFOS_Analytics_Report_${Date.now()}.xlsx`)
+  const handleExportCSV = () => exportMultiSectionCSV(buildSections(), `VidyaHelp ES CRM_Analytics_Report_${Date.now()}.csv`)
+  const handleExportExcel = () => exportToExcel(buildSections(), `VidyaHelp ES CRM_Analytics_Report_${Date.now()}.xlsx`)
 
   if (loading) return <p className="text-gray-400 text-center mt-10">Loading analytics...</p>
 

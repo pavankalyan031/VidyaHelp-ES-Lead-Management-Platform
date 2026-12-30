@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../supabaseClient'
+import { useLeads } from '../context/leadsStore'
 import { generateMessage } from '../utils/aiMessage'
 import { safeRun } from '../utils/safeRun'
 import { MessageCircle, Mail, Phone, Send, Sparkles, Copy, Check } from 'lucide-react'
@@ -12,7 +12,7 @@ const channels = [
 ]
 
 function AIMessaging() {
-  const [leads, setLeads] = useState([])
+  const { leads } = useLeads()
   const [selected, setSelected] = useState(null)
   const [channel, setChannel] = useState('WhatsApp')
   const [message, setMessage] = useState('')
@@ -20,15 +20,11 @@ function AIMessaging() {
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
 
-  useEffect(() => { fetchLeads() }, [])
-
-  const fetchLeads = async () => {
-    const { data, error } = await supabase.from('leads').select('*').order('created_at', { ascending: false })
-    if (!error) {
-      setLeads(data)
-      if (data.length > 0) setSelected(data[0])
-    }
-  }
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (leads.length > 0 && !selected) setSelected(leads[0])
+  }, [leads, selected])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const handleGenerate = async () => {
     if (!selected) return
